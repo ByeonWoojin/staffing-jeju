@@ -4,7 +4,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { mkdirSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+import { htmlToText, stripLinkPreviews } from "./lib/parse-cafe-post.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 for (const l of existsSync(path.join(root, ".env.local")) ? readFileSync(path.join(root, ".env.local"), "utf8").split(/\r?\n/) : []) {
@@ -31,4 +33,10 @@ for (const row of data) {
   if (ids.length >= limit) break;
 }
 writeFileSync(path.join(root, ".crawl", "review-queue.json"), JSON.stringify(ids));
+// 원문 JSON 은 HTML 한 줄이라 Read 로 읽기 어렵다 → 본문 텍스트를 .crawl/text/<id>.txt 로 미리 뽑아 둔다.
+mkdirSync(path.join(root, ".crawl", "text"), { recursive: true });
+for (const id of ids) {
+  const raw = JSON.parse(readFileSync(path.join(root, ".crawl", "raw", `${id}.json`), "utf8"));
+  writeFileSync(path.join(root, ".crawl", "text", `${id}.txt`), `제목: ${raw.subject}\n\n${stripLinkPreviews(htmlToText(raw.contentHtml))}`);
+}
 console.log(`검수 대기 ${ids.length}건: ${ids.join(", ") || "-"}`);

@@ -46,7 +46,7 @@ jobs:
           if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] && [ "$(cat .crawl/review-queue.json)" != "[]" ]; then
             npx -y @anthropic-ai/claude-code@latest -p "$(cat .github/review-prompt.md)" \
               --permission-mode acceptEdits --max-turns 120 \
-              --allowedTools "Read" "Write" "Bash(node scripts/read-image.mjs:*)"
+              --allowedTools "Read" "Write" "Bash(node scripts/read-image.mjs *)"
           fi
       - run: node scripts/crawl-naver-cafe.mjs --pages=14 --size=30
       - run: node scripts/import-crawled-jobs.mjs --days=2 --keep-existing --review
