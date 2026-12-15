@@ -3,7 +3,6 @@ import Link from "next/link";
 import { getCurrentAuthUser, getProfileById } from "@/lib/auth/onboarding";
 import { getPublicJobs } from "@/lib/public-job-data";
 import { AnalyticsEventTracker } from "@/components/analytics/AnalyticsEventTracker";
-import { CrawledJobsSection } from "@/components/jobs/CrawledJobsSection";
 import { JobCard } from "@/components/jobs/JobCard";
 import { JobsCarousel } from "@/components/jobs/JobsCarousel";
 import { JobsFilterBar } from "@/components/jobs/JobsFilterBar";
@@ -144,8 +143,6 @@ export default async function PublicJobsPage({
           </JobsCarousel>
         )}
       </section>
-
-      <CrawledJobsSection searchParams={resolvedSearchParams} />
     </main>
   );
 }
