@@ -162,7 +162,7 @@ function normalizePayload(
     description: normalizeOptionalText(payload.description),
     status: "open",
     recruitment_cycle: 1,
-    bumped_at: null,
+    bumped_at: new Date().toISOString(), // 정렬 기준 "최근 활동" = 등록 시각에서 시작
     last_bumped_at: null,
     bump_count: 0,
   };

@@ -431,6 +431,7 @@ async function getPagedPublicJobCards({
   }
 
   const query = filteredQuery
+    // 정렬: 모집중 → 마감, 각 묶음 안에서 급구 먼저, 그다음 최근 활동(등록·끌어올리기 중 늦은 시각) 순.
     .order("status", { ascending: true })
     .order("is_urgent", { ascending: false })
     .order("bumped_at", { ascending: false, nullsFirst: false })
