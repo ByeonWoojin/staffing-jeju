@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { JobPostPhoto } from "@/types/database";
+import { compressImage } from "@/lib/compress-image";
 import {
   deleteJobPostPhoto,
   reorderJobPostPhotos,
@@ -67,11 +68,12 @@ export function JobPostPhotoManager({
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    const file = fileInputRef.current?.files?.[0];
-    if (!file) {
+    const picked = fileInputRef.current?.files?.[0];
+    if (!picked) {
       showErrorMessage("업로드할 사진을 선택해주세요.");
       return;
     }
+    const file = await compressImage(picked);
     if (!canUpload) {
       showErrorMessage("사진은 최대 5장까지 등록할 수 있습니다.");
       return;

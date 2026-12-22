@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { submitJobApplication } from "./actions";
+import { compressImage } from "@/lib/compress-image";
 import { trackEvent } from "@/lib/analytics/client";
 import { ANALYTICS_EVENTS } from "@/lib/analytics/events";
 import { Button, Card, Input, Select, Textarea } from "@/components/ui";
@@ -43,6 +44,10 @@ ${currentYear}년 기준 ${exampleBirthYear}년생은 ${exampleAge}세입니다.
 
     try {
       const formData = new FormData(event.currentTarget);
+      const photo = formData.get("representativePhoto");
+      if (photo instanceof File && photo.size > 0) {
+        formData.set("representativePhoto", await compressImage(photo));
+      }
       const result = await submitJobApplication(slug, formData);
 
       if (!result.ok) {

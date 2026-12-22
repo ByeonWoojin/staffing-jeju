@@ -1,5 +1,6 @@
 "use client";
 
+import { compressImage } from "@/lib/compress-image";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export const GUESTHOUSE_IMAGE_BUCKET = "guesthouse-images";
@@ -120,7 +121,8 @@ export async function uploadGuesthousePhotoFiles(
 
   const uploaded: UploadedGuesthousePhoto[] = [];
   try {
-    for (const item of files) {
+    for (const original of files) {
+      const item = { ...original, file: await compressImage(original.file) };
       const validationMessage = validateGuesthousePhotoFile(item.file);
       if (validationMessage) {
         throw new Error(validationMessage);
