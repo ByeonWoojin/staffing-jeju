@@ -475,15 +475,18 @@ function ReviewForm({
                 onChange={(e) => update("daily_hours", e.target.value)} />
             )}
             {p.work_shifts.map((s, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <Input aria-label="시간대 이름" value={s.label} placeholder="오전" className="w-20"
-                  onChange={(e) => update("work_shifts", p.work_shifts.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-                <Input aria-label="시작" type="time" value={s.start}
+                            // 폰에서는 시간대 이름을 윗줄로 올려 시각 칸이 잘리지 않게 한다
+              <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:grid-cols-[4rem_minmax(0,1fr)_auto_minmax(0,1fr)_auto]">
+                <div className="col-span-4 w-24 sm:col-span-1 sm:w-auto">
+                  <Input aria-label="시간대 이름" value={s.label} placeholder="오전" className="px-2"
+                    onChange={(e) => update("work_shifts", p.work_shifts.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+                </div>
+                <Input aria-label="시작" type="time" value={s.start} className="px-2"
                   onChange={(e) => update("work_shifts", p.work_shifts.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)))} />
                 <span className="text-neutral-400">~</span>
-                <Input aria-label="끝" type="time" value={s.end ?? ""}
+                <Input aria-label="끝" type="time" value={s.end ?? ""} className="px-2"
                   onChange={(e) => update("work_shifts", p.work_shifts.map((x, j) => (j === i ? { ...x, end: e.target.value || null } : x)))} />
-                <button type="button" aria-label="시간대 삭제" className="px-2 text-neutral-400"
+                <button type="button" aria-label="시간대 삭제" className="px-1 text-neutral-400"
                   onClick={() => update("work_shifts", p.work_shifts.filter((_, j) => j !== i))}>✕</button>
               </div>
             ))}
