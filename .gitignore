@@ -34,6 +34,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+.vercel
+.env*
 
 # naver cafe crawl output
 .crawl
+
+# 사장님 연락 목록 (개인정보)
+/outreach/
