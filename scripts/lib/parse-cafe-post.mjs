@@ -246,8 +246,11 @@ function detectParty(title, body) {
 // 전화번호·카톡ID 는 넘기지 않는다(제3자 개인정보). 줄 전체를 제거.
 const PHONE = /(?<!\d)0\d{1,2}[\s.-]{0,3}\d{3,4}[\s.-]{0,3}\d{4}(?!\d)/; // "010 - 1234 - 5678" 처럼 구분자 앞뒤 공백도 허용
 const KAKAO_ID = /(?:카톡|카카오톡?)\s*(?:아이디|ID|id)/;
+// 연락처 부분만 지운다. 줄째로 지우면 한 줄로 붙여넣은 글이 통째로 사라진다.
 export const scrubContacts = (text) =>
-  text.split("\n").filter((l) => !PHONE.test(l) && !KAKAO_ID.test(l)).join("\n");
+  text
+    .replace(new RegExp(PHONE.source, "g"), "")
+    .replace(new RegExp(`${KAKAO_ID.source}\\s*[:：]?\\s*\\S+`, "g"), "");
 
 // 지원 방법. 지원 안내(hint/phone/email/kakaoId)에는 글쓴이가 지원용으로 공개한 연락처를 그대로 둔다.
 // 그 외 필드(본문 요약 등)에서는 scrubContacts 로 계속 제거한다.
