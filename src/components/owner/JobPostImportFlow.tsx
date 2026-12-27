@@ -8,10 +8,13 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   importJobPost,
+  type ImportResponse,
   publishStandardJobPost,
 } from "@/app/onboarding/owner/job-post/import-actions";
 import { ASAP_WORK_START_DATE, getTodayDateStringInKorea } from "@/lib/job-post-date-validation";
 import { compressImage } from "@/lib/compress-image";
+import { trackEvent } from "@/lib/analytics/client";
+import { ANALYTICS_EVENTS } from "@/lib/analytics/events";
 import {
   EMPTY_POST,
   GENDERS,
@@ -32,7 +35,7 @@ import {
   type PostFields,
   type RoleFields,
 } from "@/lib/job-import/standard";
-import { Badge, Button, Input, Textarea } from "@/components/ui";
+import { Badge, Button, Card, Input, Textarea } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 type Stage = "input" | "loading" | "review" | "preview";
@@ -74,17 +77,19 @@ type Props = {
   initialRemaining: number;
   redirectPath?: string | null;
   // 모집글 수정: 저장된 값으로 확인 화면부터 시작하고, 게시 대신 그 글을 고친다.
-  edit?: { jobPostId: string; post: PostFields; roles: RoleFields[] };
+  // post 가 없으면 예전 양식 글이다. 붙여넣기부터 받아 새 양식으로 같은 글을 덮어쓴다 (지원자·사진 유지).
+  edit?: { jobPostId: string; post?: PostFields; roles?: RoleFields[] };
   // 인스타 세션이 끊겨 링크 불러오기가 안 될 때 입력 화면에 안내를 띄운다.
   instagramDown?: boolean;
 };
 
 export function JobPostImportFlow({ guesthouse, initialRemaining, redirectPath, edit, instagramDown }: Props) {
   const router = useRouter();
-  const [stage, setStage] = useState<Stage>(edit ? "review" : "input");
+  const [stage, setStage] = useState<Stage>(edit?.post ? "review" : "input");
   const [input, setInput] = useState("");
   const [remaining, setRemaining] = useState(initialRemaining);
   const [message, setMessage] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ reason: string; message: string } | null>(null);
   const [post, setPost] = useState<PostFields>(edit?.post ?? EMPTY_POST);
   const [uncertain, setUncertain] = useState<Uncertain[]>([]);
   // 자리가 2개 이상일 때만 채운다. 비어 있으면 post 하나가 곧 자리 하나.
@@ -121,12 +126,16 @@ export function JobPostImportFlow({ guesthouse, initialRemaining, redirectPath, 
 
   const runImport = async () => {
     setStage("loading");
-    setMessage(null);
-    const res = await importJobPost(input);
+    setFailure(null);
+    const res = await importJobPost(input).catch((): ImportResponse => ({ ok: false, reason: "error", message: "" }));
     if (res.remaining !== undefined) setRemaining(res.remaining);
     if (!res.ok) {
-      setMessage(res.message);
+      setFailure(res);
+      // 실패한 입력을 GA 에서 보고 고칠 수 있게 남긴다. 연락처는 가린다 (GA 값은 100자까지).
+      trackEvent(ANALYTICS_EVENTS.JOB_IMPORT_FAIL, { reason: res.reason, ...describeInput(input) });
       setStage("input");
+      // 제목 아래 안내가 보이게 맨 위로 (입력칸에 포커스가 남아 있으면 브라우저가 그 자리에 둔다)
+      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
       return;
     }
     setPhotos(res.images.map((src) => ({ src })));
@@ -206,11 +215,14 @@ export function JobPostImportFlow({ guesthouse, initialRemaining, redirectPath, 
     <div className="mx-auto flex w-full max-w-lg flex-col gap-8 pb-32">
       {stage === "input" || stage === "loading" ? (
         <>
-          <Heading
-            title={<>원래 쓰던 모집글을<br />붙여넣어 주세요</>}
-            sub="어디에 썼던 글이든 괜찮아요. AI가 스탭핑 양식으로 정리해드려요."
-          />
-          <ImportHint instagramDown={Boolean(instagramDown)} />
+          <header className="flex flex-col gap-1.5">
+            <h1 className="break-keep text-h2 text-neutral-900">{edit ? "모집글 수정" : "모집글 올리기"}</h1>
+            <p className="break-keep text-body-sm text-neutral-500">
+              {edit
+                ? "모집글 양식이 바뀌었어요. 원래 글을 붙여넣으면 새 양식으로 옮겨 드려요. 지원자와 사진은 그대로 남아요."
+                : "다른 곳에 올렸던 모집글을 붙여넣으면 스탭핑 양식으로 정리해 드려요."}
+            </p>
+          </header>
           {instagramDown && (
             // 디자인 원본: Figma STAFFING 236:88. 글자가 이미지라 alt 에 같은 문구를 넣는다.
             <Image
@@ -220,29 +232,36 @@ export function JobPostImportFlow({ guesthouse, initialRemaining, redirectPath, 
               width={1080}
               height={360}
               priority
-              className="h-auto w-full rounded-2xl"
+              className="h-auto w-full rounded-md"
             />
           )}
-          <div className="flex flex-col gap-2">
-            <Textarea
-              aria-label="모집글 링크 또는 내용"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={"예)\n[애월 ○○게하] 스탭 구해요!\n3일 근무 2일 휴무 · 숙식 제공\n최소 1개월, 12월 중순 입도 가능하신 분\n\n" + (instagramDown ? "네이버 카페 글은 링크만 넣어도 돼요." : "인스타 공개 게시글·네이버 카페 글은 링크만 넣어도 돼요.")}
-              rows={8}
-              disabled={stage === "loading"}
-            />
-            <p className="text-body-sm text-neutral-500">
-              오늘 남은 AI 불러오기 <b className="text-neutral-800">{remaining}</b>/5회 · 연락처와 링크는 자동으로 지워요
-            </p>
-            {message && <p role="status" className="text-body-sm font-semibold text-danger-muted">{message}</p>}
-          </div>
-          {stage === "loading" && (
-            <p role="status" className="rounded-lg border border-primary-100 bg-primary-50 px-4 py-3 text-body-sm font-semibold text-primary-700">
-              글을 읽고 스탭핑 양식으로 옮기는 중이에요. 10초쯤 걸려요.
-            </p>
-          )}
-          <TextLink onClick={() => startReview([])}>모집글이 없어요 · 처음부터 쓸게요</TextLink>
+          {/* 실패하면 화면이 맨 위로 가므로 안내도 제목 바로 아래에 둔다 */}
+          {failure && (failure.reason === "error" ? <ReadFailed /> : (
+            <p role="status" className="break-keep rounded-md border border-danger-light bg-neutral-0 px-4 py-3 text-body-sm font-semibold text-danger-muted">{failure.message}</p>
+          ))}
+          <Card padding="lg" className="flex flex-col gap-5">
+            <ImportHint instagramDown={Boolean(instagramDown)} />
+            <div className="flex flex-col gap-2">
+              <label htmlFor="import-input" className="text-body-sm font-semibold text-neutral-800">원래 모집글</label>
+              <Textarea
+                id="import-input"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={"링크나 글 내용을 붙여넣어 주세요\n\n예) [애월 ○○게하] 스탭 구해요!\n3일 근무 2일 휴무 · 숙식 제공"}
+                rows={7}
+                disabled={stage === "loading"}
+              />
+              <p className="text-caption text-neutral-500">
+                오늘 남은 불러오기 {remaining}/5회 · 연락처와 링크는 자동으로 지워요
+              </p>
+            </div>
+            {stage === "loading" && (
+              <p role="status" className="rounded-md bg-neutral-50 px-4 py-3 text-body-sm text-neutral-700">
+                글을 읽고 정리하는 중이에요. 10초쯤 걸려요.
+              </p>
+            )}
+          </Card>
+          <TextLink onClick={() => startReview([])}>원래 글이 없으면 직접 쓸 수 있어요</TextLink>
           <BottomBar>
             <Button
               type="button" size="lg" fullWidth
@@ -836,30 +855,40 @@ function PhotoPicker({ photos, picked, onAdd, onChange }: {
 
 // 첫 화면 안내: 어떤 글을 넣으면 되는지, 넣으면 어떻게 바뀌는지 한눈에.
 function ImportHint({ instagramDown }: { instagramDown: boolean }) {
-  const sources = [instagramDown ? null : "인스타 링크", "카페 링크", "블로그 글", "당근 글", "메모장"].filter(Boolean);
+  // 그림 원본: Figma STAFFING 240:2 (어지러운 글 → 정리된 양식).
   return (
-    <section aria-label="불러오기 안내" className="flex flex-col gap-4 rounded-2xl border border-neutral-100 bg-neutral-0 p-4">
-      <div className="flex flex-wrap gap-1.5">
-        {sources.map((s) => (
-          <span key={s} className="rounded-full bg-neutral-100 px-3 py-1 text-body-sm font-semibold text-neutral-700">{s}</span>
-        ))}
-      </div>
-      <div className="flex items-stretch gap-2" aria-hidden>
-        <div className="flex flex-1 flex-col gap-1 rounded-xl bg-neutral-50 p-3">
-          <span className="text-caption font-semibold text-neutral-400">원래 글</span>
-          <p className="text-[13px] leading-5 text-neutral-600">애월 게하 스탭 구해요~ 🌊 3일 일하고 2일 쉬어요! 숙식 다 드려요 ㅎㅎ</p>
-        </div>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center self-center rounded-full bg-primary-500 text-caption font-bold text-white">AI</span>
-        <div className="flex flex-1 flex-col gap-1 rounded-xl bg-primary-50 p-3">
-          <span className="text-caption font-semibold text-primary-600">스탭핑 양식</span>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[13px] leading-5">
-            <dt className="text-neutral-500">근무</dt><dd className="font-semibold text-neutral-800">3일</dd>
-            <dt className="text-neutral-500">휴무</dt><dd className="font-semibold text-neutral-800">2일</dd>
-            <dt className="text-neutral-500">숙식</dt><dd className="font-semibold text-neutral-800">제공</dd>
-          </dl>
-        </div>
-      </div>
-      <p className="text-[13px] text-neutral-500">링크만 넣어도 글과 사진을 가져와요. 정리된 내용은 게시 전에 한 번 더 확인해요.</p>
-    </section>
+    <div className="flex flex-col gap-3">
+      <Image src="/images/job-import/how-it-works.webp" alt="" width={960} height={468} priority className="mx-auto h-auto w-full max-w-sm" />
+      <p className="break-keep text-body-sm text-neutral-600">
+        {instagramDown ? "네이버 카페 링크" : "인스타·네이버 카페 링크"}는 링크만, 블로그·당근·메모에 쓴 글은 내용을 복사해서 넣어 주세요.
+        정리된 내용은 올리기 전에 한 번 더 확인할 수 있어요.
+      </p>
+    </div>
   );
+}
+
+// AI 쪽 오류로 못 읽었을 때. 사장님 잘못이 아니라는 걸 먼저 알린다. 그림 원본: Figma STAFFING 240:3.
+function ReadFailed() {
+  return (
+    <div role="alert" className="flex items-start gap-3 rounded-md border border-neutral-100 bg-neutral-50 p-4">
+      <Image src="/images/job-import/read-failed.webp" alt="" width={56} height={56} className="shrink-0" />
+      <div className="flex flex-col gap-1">
+        <p className="text-body-sm font-semibold text-neutral-900">죄송해요, 글을 읽다가 문제가 생겼어요</p>
+        <p className="break-keep text-body-sm text-neutral-600">
+          저희 쪽 오류예요. 바로 확인하고 최대한 빨리 고칠게요. 잠시 후 다시 시도하거나 직접 작성해 주세요. 이번 시도는 횟수에서 빠지지 않아요.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const mask = (t: string) => t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[이메일]").replace(/\d[\d\s-]{6,}\d/g, "[번호]");
+function describeInput(raw: string) {
+  const text = raw.trim();
+  const link = /^https?:\/\/\S+$/.test(text) && URL.canParse(text) ? new URL(text) : null;
+  return {
+    input_kind: link ? (link.hostname.includes("instagram") ? "instagram" : link.hostname.includes("naver") ? "naver" : "other_link") : "text",
+    input_length: text.length,
+    input_preview: link ? `${link.hostname}${link.pathname}`.slice(0, 100) : mask(text).slice(0, 100),
+  };
 }

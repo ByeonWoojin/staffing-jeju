@@ -1,17 +1,10 @@
 import { notFound } from "next/navigation";
 import { OwnerLayout } from "@/components/layout/OwnerLayout";
-import { JobPostForm } from "@/components/owner";
-import { JobPostPhotoManager } from "@/components/owner/JobPostPhotoManager";
-import {
-  getCurrentOwner,
-  getJobPostPhotoPublicUrl,
-  getJobPostPhotos,
-  getOwnerGuesthouse,
-  getOwnerJobPostById,
-} from "@/lib/owner-supabase-data";
-import { PageHeader } from "@/components/ui";
+import { getCurrentOwner, getOwnerGuesthouse, getOwnerJobPostById } from "@/lib/owner-supabase-data";
 import { JobPostImportFlow } from "@/components/owner/JobPostImportFlow";
+import { getImportRemaining } from "@/app/onboarding/owner/job-post/import-actions";
 import { fromJobPost } from "@/lib/job-import/standard";
+import { instagramLinkDown } from "@/lib/job-import/source";
 
 interface EditJobPageProps {
   params: Promise<{ id: string }>;
@@ -29,46 +22,21 @@ export default async function EditJobPage({ params }: EditJobPageProps) {
     notFound();
   }
 
-  // 새 양식으로 올린 글은 올릴 때와 같은 확인 화면으로 고친다 (자리 묶음 포함). 예전 글은 기존 폼.
+  // 새 양식 글은 올릴 때와 같은 확인 화면에서 바로 고친다 (날짜만 바꾸는 것도 여기서).
+  // 예전 양식 글은 링크 붙여넣기부터 해서 같은 글을 새 양식으로 바꾼다. 한 번 바꾸면 다음부터는 위 경로로 온다.
   const standard = fromJobPost(jobPost);
-  if (standard) {
-    const gh = await getOwnerGuesthouse(owner.id);
-    return (
-      <OwnerLayout>
-        <JobPostImportFlow
-          guesthouse={{ name: gh?.name ?? "", region: gh?.region ?? "" }}
-          initialRemaining={0}
-          edit={{ jobPostId: jobPost.id, ...standard }}
-        />
-      </OwnerLayout>
-    );
-  }
-
-  const photos = await getJobPostPhotos(jobPost.id);
-  const photosWithUrls = photos.map((photo) => ({
-    ...photo,
-    publicUrl: getJobPostPhotoPublicUrl(photo.photo_path),
-  }));
-  const photoManagerKey = photos
-    .map((photo) => `${photo.id}:${photo.sort_order}`)
-    .join("|");
-
+  const [gh, remaining, instagramDown] = await Promise.all([
+    getOwnerGuesthouse(owner.id),
+    standard ? 0 : getImportRemaining(),
+    standard ? false : instagramLinkDown(),
+  ]);
   return (
     <OwnerLayout>
-      <PageHeader
-        title="모집글 수정"
-        description="모집 조건을 수정하면 지원자에게 안내가 필요할 수 있습니다."
-      />
-      <JobPostForm
-        mode="edit"
-        initialData={jobPost}
-        photoManager={
-          <JobPostPhotoManager
-            key={photoManagerKey}
-            jobPostId={jobPost.id}
-            photos={photosWithUrls}
-          />
-        }
+      <JobPostImportFlow
+        guesthouse={{ name: gh?.name ?? "", region: gh?.region ?? "" }}
+        initialRemaining={remaining}
+        instagramDown={instagramDown}
+        edit={{ jobPostId: jobPost.id, ...standard }}
       />
     </OwnerLayout>
   );

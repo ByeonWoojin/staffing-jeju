@@ -20,6 +20,7 @@ export const ANALYTICS_EVENTS = {
 
   JOB_POST_START: "job_post_start",
   JOB_POST_CREATE: "job_post_create",
+  JOB_IMPORT_FAIL: "job_import_fail",
   JOB_POST_STATUS_CHANGE: "job_post_status_change",
 
   APPLICANT_DETAIL_VIEW: "applicant_detail_view",
