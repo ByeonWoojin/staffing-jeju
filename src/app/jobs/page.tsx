@@ -1,21 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GoogleLoginCtaButton } from "@/components/auth/GoogleLoginCtaButton";
 import { getCurrentAuthUser, getProfileById } from "@/lib/auth/onboarding";
 import { getPublicJobs } from "@/lib/public-job-data";
 import { AnalyticsEventTracker } from "@/components/analytics/AnalyticsEventTracker";
 import { JobCard } from "@/components/jobs/JobCard";
-import { JobsCarousel } from "@/components/jobs/JobsCarousel";
 import { JobsFilterBar } from "@/components/jobs/JobsFilterBar";
-import { ARROW_PATH, JobsMoreTile } from "@/components/jobs/JobsMoreTile";
+import { JobsPagination } from "@/components/jobs/JobsPagination";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { RoleCoachmarkController } from "@/components/onboarding/RoleCoachmarkController";
 import { EmptyState } from "@/components/ui";
 import { COACHMARK_TARGETS } from "@/lib/onboarding/coachmark-config";
-import { buildFilterQuery } from "@/lib/jobs/filter-query";
 import { ANALYTICS_EVENTS } from "@/lib/analytics/events";
-
-// 한 화면 8개(2줄 × 4열) + 옆으로 넘기면 15개 더 = 카드 23개, 마지막 칸은 전체보기 타일
-const CAROUSEL_MAX_CARDS = 23;
 
 export const dynamic = "force-dynamic";
 
@@ -57,34 +53,14 @@ export default async function PublicJobsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const resolvedSearchParams = await searchParams;
-  // 캐러셀은 항상 첫 화면(최대 23개)만 보여주므로 page 파라미터는 무시한다. 나머지는 전체보기에서 페이지로 본다.
+  // 카페 공고가 빠져 섹션이 하나뿐이다. 캐러셀·전체보기 대신 격자로 바로 보여주고 20개씩 페이지를 넘긴다.
   const [{ jobs, filters, pagination }, user] = await Promise.all([
-    getPublicJobs({ ...resolvedSearchParams, page: undefined }, { pageSize: CAROUSEL_MAX_CARDS }),
+    getPublicJobs(resolvedSearchParams),
     getCurrentAuthUser(),
   ]);
   const viewerProfile = user ? await getProfileById(user.id) : null;
   const viewerRole = viewerProfile?.role === "staff" ? "staff" : null;
-  const moreHref = `/jobs/owner_list${buildFilterQuery(resolvedSearchParams)}`; // 걸려 있는 필터를 그대로 유지
-
-  const heading = (
-    <div>
-      <div className="flex items-center gap-2">
-        <h2 className="text-title text-neutral-900">조건에 맞는 제주 스탭 공고</h2>
-        <Link
-          href={moreHref}
-          aria-label="조건에 맞는 모집글 전체보기"
-          className="inline-flex size-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition-colors hover:bg-neutral-200 focus-ring"
-        >
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d={ARROW_PATH} />
-          </svg>
-        </Link>
-      </div>
-      <p className="mt-1 text-body-sm font-semibold text-neutral-500">
-        사장님이 직접 올린 모집글로 스탭핑 내에서 지원이 가능해요!
-      </p>
-    </div>
-  );
+  const showOwnerCta = !user || viewerProfile?.role === "owner";
 
   return (
     <main className="min-h-screen bg-neutral-50">
@@ -103,6 +79,8 @@ export default async function PublicJobsPage({
             </h1>
             <p className="mt-1.5 text-body-sm text-neutral-500">
               제주에서 머물며 일할 게스트하우스를 찾아보세요.
+              <br />
+              모든 공고는 스탭핑에서 바로 지원돼요.
             </p>
           </div>
         </div>
@@ -111,38 +89,58 @@ export default async function PublicJobsPage({
       <JobsFilterBar filters={filters} />
 
       <section className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-5 md:px-6 md:py-6">
+        <h2 className="text-title text-neutral-900">
+          모집 중인 공고 <span className="text-primary-600">{pagination.totalCount}</span>개
+        </h2>
         {jobs.length === 0 ? (
-          <>
-            {heading}
-            <EmptyState
-              className="mt-2"
-              title="현재 조건에 맞는 모집 공고가 없습니다."
-              description="필터를 조정하거나 나중에 다시 확인해주세요."
-            />
-          </>
+          <EmptyState
+            className="mt-2"
+            title="현재 조건에 맞는 모집 공고가 없습니다."
+            description="필터를 조정하거나 나중에 다시 확인해주세요."
+          />
         ) : (
-          <JobsCarousel heading={heading}>
+          <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {jobs.map((job, index) => (
-              <div key={job.jobPost.id} className="min-w-0 snap-start">
-                <JobCard
-                  job={job}
-                  coachmarkTarget={
-                    index === 0 ? COACHMARK_TARGETS.staffJobCard : undefined
-                  }
-                />
-              </div>
-            ))}
-            <div className="min-w-0 snap-start">
-              <JobsMoreTile
-                href={moreHref}
-                thumbnails={jobs.map((job) => job.imageUrl)}
-                ariaLabel="조건에 맞는 모집글 전체보기"
-                caption="모든 모집글을 한 번에 확인해요"
+              <JobCard
+                key={job.jobPost.id}
+                job={job}
+                coachmarkTarget={index === 0 ? COACHMARK_TARGETS.staffJobCard : undefined}
               />
-            </div>
-          </JobsCarousel>
+            ))}
+          </div>
         )}
+
+        <JobsPagination pagination={pagination} searchParams={resolvedSearchParams} basePath="/jobs" />
+
+        {showOwnerCta && <OwnerPostCta loggedIn={Boolean(user)} />}
       </section>
     </main>
+  );
+}
+
+// 공고가 적은 지금은 목록을 늘리는 게 먼저다. 목록 끝에서 사장님을 AI 불러오기로 보낸다.
+function OwnerPostCta({ loggedIn }: { loggedIn: boolean }) {
+  const href = "/onboarding/owner/job-post";
+  return (
+    <div className="mt-6 flex flex-col items-start gap-4 rounded-xl border border-primary-100 bg-primary-50 p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
+      <div>
+        <p className="text-title text-neutral-900">게스트하우스 사장님이신가요?</p>
+        <p className="mt-1 text-body-sm text-neutral-600">
+          다른 곳에 올린 모집글을 붙여 넣으면 AI가 1분 만에 스탭핑 공고로 정리해드려요.
+        </p>
+      </div>
+      {loggedIn ? (
+        <Link
+          href={href}
+          className="inline-flex h-11 shrink-0 items-center justify-center rounded-md bg-primary-500 px-5 text-body-sm font-semibold text-neutral-0 transition-colors hover:bg-primary-600 focus-ring"
+        >
+          모집글 올리기
+        </Link>
+      ) : (
+        <GoogleLoginCtaButton className="shrink-0" ctaLocation="jobs_owner_cta" entryRole="owner" redirectPath={href}>
+          사장님으로 시작하기
+        </GoogleLoginCtaButton>
+      )}
+    </div>
   );
 }

@@ -14,6 +14,7 @@ function getSupabaseHostname() {
 const supabaseHostname = getSupabaseHostname();
 
 const nextConfig: NextConfig = {
+  devIndicators: false, // 로컬에서 왼쪽 아래 Next.js 표시를 숨긴다
   turbopack: {
     root: process.cwd(),
   },
