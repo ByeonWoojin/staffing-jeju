@@ -90,7 +90,7 @@ export default async function PublicJobsPage({
 
       <section className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-5 md:px-6 md:py-6">
         <h2 className="text-title text-neutral-900">
-          모집 중인 공고 <span className="text-primary-600">{pagination.totalCount}</span>개
+          스탭 모집글 <span className="text-primary-600">{pagination.totalCount}</span>개
         </h2>
         {jobs.length === 0 ? (
           <EmptyState
