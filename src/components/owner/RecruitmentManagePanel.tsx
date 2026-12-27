@@ -234,7 +234,7 @@ export function RecruitmentManagePanel({
             <div className="flex w-full items-stretch gap-2 sm:w-32 sm:shrink-0 sm:flex-col">
               <Link
                 href="/owner/applications"
-                className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-md border border-neutral-100 bg-neutral-50 px-3 text-center transition-colors hover:border-neutral-200 hover:bg-neutral-100 focus-ring sm:flex-none"
+                className="flex h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-neutral-100 bg-neutral-50 px-4 text-center transition-colors hover:border-neutral-200 hover:bg-neutral-100 focus-ring"
               >
                 <span className="text-body font-bold text-neutral-800">
                   {applicationCount}
@@ -246,7 +246,7 @@ export function RecruitmentManagePanel({
               <ButtonLink
                 href={`/owner/jobs/${jobPost.id}/edit`}
                 size="sm"
-                fullWidth
+                className="h-11 min-w-0 flex-1 sm:flex-none"
               >
                 모집글 수정
               </ButtonLink>

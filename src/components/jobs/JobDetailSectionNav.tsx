@@ -61,7 +61,8 @@ export function JobDetailSectionNav({ sections }: JobDetailSectionNavProps) {
       aria-label="상세 정보 섹션"
       className="max-w-full border-y border-neutral-100 py-2"
     >
-      <div className="flex max-w-full flex-wrap gap-2">
+      {/* 좁은 화면에서 두 줄로 꺾이지 않게 한 줄로 두고 옆으로 넘긴다 */}
+      <div className="flex max-w-full gap-1.5 overflow-x-auto [scrollbar-width:none]">
         {visibleSections.map((section) => {
           const isActive = activeSection === section.id;
 
@@ -72,7 +73,7 @@ export function JobDetailSectionNav({ sections }: JobDetailSectionNavProps) {
               aria-current={isActive ? "location" : undefined}
               onClick={() => setActiveSection(section.id)}
               className={cn(
-                "rounded-pill border px-3 py-1.5 text-body-sm font-semibold transition-colors focus-ring",
+                "shrink-0 whitespace-nowrap rounded-pill border px-3 py-1.5 text-body-sm font-semibold transition-colors focus-ring",
                 isActive
                   ? "border-primary-100 bg-primary-50 text-primary-700"
                   : "border-transparent text-neutral-600 hover:bg-neutral-100 hover:text-primary-700",

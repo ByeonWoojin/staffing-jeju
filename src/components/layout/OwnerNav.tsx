@@ -102,6 +102,8 @@ export function OwnerMobileNav({
         return (
           <Link
             key={item.href}
+            // 지금 메뉴가 오른쪽에서 잘려 보이지 않게 그 칸으로 넘긴다
+            ref={active ? (el) => el?.scrollIntoView({ block: "nearest", inline: "center" }) : undefined}
             href={item.href}
             data-coachmark={
               item.href === "/owner/applications"

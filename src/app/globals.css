@@ -84,6 +84,9 @@
   }
 
   body {
+    /* 한국어 단어가 줄 끝에서 "관/리합니다"처럼 쪼개지지 않게. 긴 주소·이메일은 그래도 넘치지 않게 끊는다. */
+    word-break: keep-all;
+    overflow-wrap: break-word; /* anywhere 는 최소 너비를 줄여 좁은 칸 글자가 세로로 쪼개진다 */
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 24px;
