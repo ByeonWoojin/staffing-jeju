@@ -249,6 +249,8 @@ export async function reopenRecruitment(jobPostId: string): Promise<JobPost> {
     {
       status: "open",
       recruitment_cycle: nextRecruitmentCycle,
+      // 다시 열면 30일 자동 마감 기준도 오늘부터. 안 그러면 그날 새벽 3시에 바로 다시 닫힌다.
+      bumped_at: new Date().toISOString(),
     },
   );
 

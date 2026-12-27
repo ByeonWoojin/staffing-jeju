@@ -5,6 +5,8 @@ import {
   RecentApplicantList,
   RecruitmentSummaryCard,
 } from "@/components/owner";
+import { OwnerAlertPopup } from "@/components/owner/OwnerAlertPopup";
+import { getOwnerAlerts } from "@/lib/owner-alerts";
 import { getOwnerDashboardData } from "@/lib/owner-supabase-data";
 import { ButtonLink, EmptyState, PageHeader, Section } from "@/components/ui";
 
@@ -23,6 +25,7 @@ export default async function OwnerHomePage() {
 
   return (
     <OwnerLayout newApplicationCount={stats.new_application_count}>
+      <OwnerAlertPopup alerts={getOwnerAlerts(current_job_post, applications)} />
       <PageHeader
         title={`${owner.name}님, 우리 게하 스탭 모집 현황입니다.`}
         description="현재 운영 중인 스탭 모집글과 지원자를 확인하세요."
