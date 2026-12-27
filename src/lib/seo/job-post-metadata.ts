@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { formatDate } from "@/lib/owner-utils";
+import { formatDate, getWorkScheduleSummary } from "@/lib/owner-utils";
 import type { Guesthouse, JobPost } from "@/types/database";
 
 const DEFAULT_OG_IMAGE = "/images/og/staffing-og.png";
@@ -85,7 +85,7 @@ function getProvisionSentence(jobPost: JobPost) {
 function getWorkScheduleText(jobPost: JobPost) {
   return Number.isFinite(jobPost.work_days_per_week) &&
     Number.isFinite(jobPost.off_days_per_week)
-    ? `주 ${jobPost.work_days_per_week}일 근무·주 ${jobPost.off_days_per_week}일 휴무`
+    ? getWorkScheduleSummary(jobPost)
     : null;
 }
 

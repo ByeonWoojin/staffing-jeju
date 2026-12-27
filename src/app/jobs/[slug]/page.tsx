@@ -8,7 +8,7 @@ import { getStipendSummary } from "@/lib/public-job-data";
 import { buildJobPostMetadata } from "@/lib/seo/job-post-metadata";
 import { AnalyticsEventTracker } from "@/components/analytics/AnalyticsEventTracker";
 import { getGenderConditionLabel } from "@/lib/labels";
-import { formatDate } from "@/lib/owner-utils";
+import { formatDate, getWorkScheduleSummary } from "@/lib/owner-utils";
 import { ApplyButton } from "@/components/jobs/ApplyButton";
 import { FavoriteGuesthouseButton } from "@/components/jobs/FavoriteGuesthouseButton";
 import { JobImageSlider } from "@/components/jobs/JobImageSlider";
@@ -16,6 +16,7 @@ import {
   JobDetailLoginGate,
   LoginRequiredApplyButton,
 } from "@/components/jobs/JobDetailLoginGate";
+import { EMPTY_POST, GENDERS, MIN_PERIODS, WORK_TASKS, scheduleText, shiftsText } from "@/lib/job-import/standard";
 import { JobDetailSectionNav } from "@/components/jobs/JobDetailSectionNav";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { RoleCoachmarkController } from "@/components/onboarding/RoleCoachmarkController";
@@ -142,7 +143,8 @@ function getPositiveBadges(jobPost: JobPost) {
 }
 
 function getWorkDaysSummary(jobPost: JobPost) {
-  return `주 ${jobPost.work_days_per_week}일 근무 · 주 ${jobPost.off_days_per_week}일 휴무`;
+  const text = getWorkScheduleSummary(jobPost);
+  return (jobPost.roles?.length ?? 0) > 1 ? `${text} (아래 참고)` : text;
 }
 
 function getStayMealSummary(jobPost: JobPost) {
@@ -195,19 +197,46 @@ function LockedDetailNotice() {
 }
 
 function createRecruitmentItems(jobPost: JobPost): DetailItem[] {
+  // 자리가 여럿이면 성별·근무·업무는 자리 카드에 자리별로 나온다. 합친 값은 틀린 정보가 된다.
+  const multi = (jobPost.roles?.length ?? 0) > 1;
   const items: Array<DetailItem | null> = [
-    { label: "성별 조건", value: getGenderConditionLabel(jobPost.gender_condition) },
+    multi ? null : { label: "성별 조건", value: getGenderConditionLabel(jobPost.gender_condition) },
     createTextItem("연령 조건", jobPost.age_condition),
-    { label: "근무 시간", value: jobPost.work_time },
+    multi ? null : { label: "근무 시간", value: jobPost.work_time },
     { label: "파티 운영", value: jobPost.has_party ? "운영함" : "운영 안 함" },
   ];
 
   return items.filter(isDetailItem);
 }
 
+function RoleList({ roles }: { roles: NonNullable<JobPost["roles"]> }) {
+  if (roles.length < 2) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="text-body-sm font-bold text-neutral-800">모집하는 자리 {roles.length}개</h3>
+      {roles.map((role, i) => {
+        const p = { ...EMPTY_POST, ...role };
+        const rows = [
+          `${p.recruit_count ?? "-"}명${p.gender_condition !== "any" ? ` (${GENDERS[p.gender_condition]})` : ""}`,
+          p.min_work_period ? MIN_PERIODS[p.min_work_period] : null,
+          [scheduleText(p), shiftsText(p)].filter(Boolean).join(" "),
+          [...p.work_tasks.map((t) => WORK_TASKS[t]), p.work_content].filter(Boolean).join(", "),
+          p.has_stipend ? p.stipend_description || "급여 있음" : null,
+        ].filter(Boolean);
+        return (
+          <div key={i} className="rounded-xl bg-neutral-50 px-4 py-3">
+            <p className="text-body-sm font-bold text-neutral-900">{p.tagline}</p>
+            <p className="mt-1 text-body-sm text-neutral-600">{rows.join(" · ")}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function createRecruitmentTextBlocks(jobPost: JobPost): TextBlock[] {
   const blocks: Array<TextBlock | null> = [
-    createTextBlock("업무 내용", jobPost.work_content),
+    (jobPost.roles?.length ?? 0) > 1 ? null : createTextBlock("업무 내용", jobPost.work_content),
     jobPost.has_party
       ? createTextBlock("파티 안내", jobPost.party_description)
       : null,
@@ -754,6 +783,7 @@ export default async function PublicJobDetailPage({
                   title="모집 정보"
                   description="근무 방식과 상세 안내를 확인하세요."
                 >
+                  <RoleList roles={jobPost.roles ?? []} />
                   <DefinitionGrid items={recruitmentItems} />
                   {isAuthenticated ? (
                     <>

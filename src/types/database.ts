@@ -76,6 +76,26 @@ export interface JobPost {
   caution: string | null;
   extra_info: string | null;
   description: string | null;
+  /** 한 모집글 안의 여러 자리 (2개 이상일 때만). 모양: src/lib/job-import/standard.ts RoleFields */
+  roles?: import("@/lib/job-import/standard").RoleFields[];
+  /** 표준 양식 칸 (마이그레이션 024). 예전 공고는 비어 있다. */
+  schedule_type?: "cycle" | "monthly" | null;
+  monthly_work_days?: number | null;
+  schedule_flexible?: boolean | null;
+  tagline?: string | null;
+  age_min?: number | null;
+  age_max?: number | null;
+  work_shifts?: import("@/lib/job-import/standard").PostFields["work_shifts"];
+  daily_hours?: string | null;
+  work_tasks?: string[];
+  meal_types?: string[];
+  party_kind?: "none" | "party" | "potluck" | null;
+  party_required?: boolean | null;
+  room_type?: "private" | "double" | "dorm" | null;
+  room_gender_separated?: boolean | null;
+  perks?: string[];
+  intro_vibe?: string | null;
+  intro_daily?: string | null;
   status: JobStatus;
   recruitment_cycle: number;
   bumped_at: string;

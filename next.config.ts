@@ -24,6 +24,8 @@ const nextConfig: NextConfig = {
   },
   images: supabaseHostname
     ? {
+        // 로컬 Supabase(127.0.0.1)는 http 라 최적화 서버가 받지 못한다. 로컬에서만 원본을 그대로 쓴다.
+        unoptimized: ["127.0.0.1", "localhost"].includes(supabaseHostname),
         remotePatterns: [
           {
             protocol: "https",

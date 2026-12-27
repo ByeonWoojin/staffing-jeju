@@ -6,9 +6,12 @@ import {
   getCurrentOwner,
   getJobPostPhotoPublicUrl,
   getJobPostPhotos,
+  getOwnerGuesthouse,
   getOwnerJobPostById,
 } from "@/lib/owner-supabase-data";
 import { PageHeader } from "@/components/ui";
+import { JobPostImportFlow } from "@/components/owner/JobPostImportFlow";
+import { fromJobPost } from "@/lib/job-import/standard";
 
 interface EditJobPageProps {
   params: Promise<{ id: string }>;
@@ -24,6 +27,21 @@ export default async function EditJobPage({ params }: EditJobPageProps) {
 
   if (!jobPost) {
     notFound();
+  }
+
+  // 새 양식으로 올린 글은 올릴 때와 같은 확인 화면으로 고친다 (자리 묶음 포함). 예전 글은 기존 폼.
+  const standard = fromJobPost(jobPost);
+  if (standard) {
+    const gh = await getOwnerGuesthouse(owner.id);
+    return (
+      <OwnerLayout>
+        <JobPostImportFlow
+          guesthouse={{ name: gh?.name ?? "", region: gh?.region ?? "" }}
+          initialRemaining={0}
+          edit={{ jobPostId: jobPost.id, ...standard }}
+        />
+      </OwnerLayout>
+    );
   }
 
   const photos = await getJobPostPhotos(jobPost.id);

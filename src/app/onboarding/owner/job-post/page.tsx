@@ -1,9 +1,10 @@
+import { instagramLinkDown } from "@/lib/job-import/source";
 import { redirect } from "next/navigation";
 import {
   getCurrentAuthUser,
   getPostLoginDestination,
 } from "@/lib/auth/onboarding";
-import { createOwnerJobPost } from "@/app/onboarding/owner/job-post/actions";
+import { getImportRemaining } from "@/app/onboarding/owner/job-post/import-actions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   appendRedirectParam,
@@ -12,8 +13,7 @@ import {
 } from "@/lib/auth/redirect";
 import { AnalyticsEventTracker } from "@/components/analytics/AnalyticsEventTracker";
 import { RoleCoachmarkController } from "@/components/onboarding/RoleCoachmarkController";
-import { JobPostForm } from "@/components/owner";
-import { PageHeader } from "@/components/ui";
+import { JobPostImportFlow } from "@/components/owner/JobPostImportFlow";
 import { ANALYTICS_EVENTS } from "@/lib/analytics/events";
 
 export const dynamic = "force-dynamic";
@@ -26,17 +26,17 @@ function getSearchParamValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-async function getOwnerGuesthouseId(ownerId: string) {
+async function getOwnerGuesthouse(ownerId: string) {
   const supabase = createSupabaseAdminClient();
   const { data } = await supabase
     .from("guesthouses")
-    .select("id")
+    .select("id, name, region")
     .eq("owner_id", ownerId)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
 
-  return data?.id as string | undefined;
+  return data as { id: string; name: string; region: string } | null;
 }
 
 export default async function OwnerJobPostOnboardingPage({
@@ -60,15 +60,13 @@ export default async function OwnerJobPostOnboardingPage({
     );
   }
 
-  const guesthouseId = await getOwnerGuesthouseId(user.id);
-
-  async function createOwnerJobPostWithRedirect(
-    payload: Parameters<typeof createOwnerJobPost>[0],
-  ) {
-    "use server";
-
-    return createOwnerJobPost(payload, redirectPath);
-  }
+  const [guesthouse, remaining, instagramDown] = await Promise.all([
+    getOwnerGuesthouse(user.id),
+    getImportRemaining(),
+    instagramLinkDown(),
+  ]);
+  if (!guesthouse) redirect("/onboarding/owner/guesthouse");
+  const guesthouseId = guesthouse.id;
 
   return (
     <main className="min-h-screen bg-surface">
@@ -83,15 +81,11 @@ export default async function OwnerJobPostOnboardingPage({
         />
       )}
       <div className="page-container py-8 md:py-10">
-        <PageHeader
-          title="모집글을 먼저 등록해주세요"
-          description="우리 게하의 첫 스탭 모집글을 작성합니다."
-        />
-        <JobPostForm
-          mode="create"
-          createAction={createOwnerJobPostWithRedirect}
-          cancelHref="/onboarding/owner/guesthouse"
-          submitLabel="모집글 저장 후 시작하기"
+        <JobPostImportFlow
+          guesthouse={{ name: guesthouse.name, region: guesthouse.region }}
+          initialRemaining={remaining}
+          redirectPath={redirectPath}
+          instagramDown={instagramDown}
         />
       </div>
     </main>

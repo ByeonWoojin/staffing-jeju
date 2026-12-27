@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Guesthouse, JobPost } from "@/types/database";
-import { formatDate, formatDateTime } from "@/lib/owner-utils";
+import { formatDate, formatDateTime, getWorkScheduleSummary } from "@/lib/owner-utils";
 import { isUuid } from "@/lib/uuid";
 import { getBumpDisabledReason } from "@/lib/owner-data";
 import { getSafeErrorMessage } from "@/lib/action-result";
@@ -275,8 +275,7 @@ export function RecruitmentManagePanel({
             <div>
               <dt className="text-neutral-400">근무/휴무</dt>
               <dd className="font-medium text-neutral-700">
-                주 {jobPost.work_days_per_week}일 근무 · 주{" "}
-                {jobPost.off_days_per_week}일 휴무
+                {getWorkScheduleSummary(jobPost)}
               </dd>
             </div>
             <div>

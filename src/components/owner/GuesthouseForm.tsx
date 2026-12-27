@@ -7,14 +7,15 @@ import {
   updateGuesthouse,
   type GuesthousePhotoUpdatePayload,
 } from "@/app/owner/guesthouse/edit/actions";
+import { resolveGuesthouseMapLink } from "@/app/owner/guesthouse/map-link-action";
 import { JEJU_REGION_OPTIONS } from "@/lib/labels";
+import type { NaverPlace } from "@/lib/naver-place";
 import { trackEvent } from "@/lib/analytics/client";
 import { ANALYTICS_EVENTS } from "@/lib/analytics/events";
 import {
   getActionResultMessage,
   getSafeErrorMessage,
 } from "@/lib/action-result";
-import { COACHMARK_TARGETS } from "@/lib/onboarding/coachmark-config";
 import { isUuid } from "@/lib/uuid";
 import {
   GuesthousePhotoManager,
@@ -38,7 +39,6 @@ import {
   Input,
   Section,
   Select,
-  Textarea,
 } from "@/components/ui";
 
 interface GuesthouseFormProps {
@@ -186,6 +186,12 @@ export function GuesthouseForm({
   const [submitStage, setSubmitStage] = useState<SubmitStage>("idle");
   const [formStatus, setFormStatus] = useState<FormStatus | null>(null);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const [mapLookup, setMapLookup] = useState<
+    | { state: "idle" | "loading" | "filled" }
+    | { state: "failed"; message: string }
+  >({ state: "idle" });
+  // 새로 등록할 때: 1단계 네이버지도 링크 → 2단계 확인·연락 수단·사진. 수정할 때는 한 화면.
+  const [showFields, setShowFields] = useState(mode === "edit");
   const isMockEdit =
     mode === "edit" && (!guesthouseId || !isUuid(guesthouseId));
   const isEditDirty =
@@ -208,6 +214,34 @@ export function GuesthouseForm({
   ) => {
     setFormStatus(null);
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  // 네이버지도 링크로 이름·주소·지역을 채운다. 못 읽으면 직접 입력으로 넘어간다.
+  const lookUpMapLink = async (link: string) => {
+    if (!/https?:\/\//.test(link)) {
+      setMapLookup({ state: "failed", message: "네이버지도에서 복사한 링크를 붙여넣어 주세요." });
+      return;
+    }
+    setMapLookup({ state: "loading" });
+    const result = await resolveGuesthouseMapLink(link);
+    if (result.ok) {
+      applyPlace(result.place);
+      setMapLookup({ state: "filled" });
+    } else {
+      setMapLookup({ state: "failed", message: result.message });
+    }
+    setShowFields(true);
+  };
+
+  const applyPlace = (place: NaverPlace) => {
+    setFormStatus(null);
+    setForm((prev) => ({
+      ...prev,
+      name: place.name,
+      address_text: place.address,
+      region: place.region,
+      map_url: place.mapUrl,
+    }));
   };
 
   const showFormStatus = (status: FormStatus, showModal = false) => {
@@ -398,121 +432,251 @@ export function GuesthouseForm({
         ? "저장 중..."
         : resolvedSubmitLabel;
 
+  const isLookingUp = mapLookup.state === "loading";
+  const lookupMessage =
+    mapLookup.state === "failed"
+      ? mapLookup.message
+      : mapLookup.state === "filled"
+        ? "네이버지도에서 가져왔어요. 다른 곳만 고쳐주세요."
+        : null;
+
+  const mapLinkInput = (label?: string) => (
+    <Input
+      label={label}
+      aria-label="네이버지도 링크"
+      name="map_url"
+      inputMode="url"
+      value={form.map_url ?? ""}
+      onChange={(e) => {
+        updateField("map_url", e.target.value);
+        if (mapLookup.state !== "idle") setMapLookup({ state: "idle" });
+      }}
+      onPaste={(e) => {
+        const text = e.clipboardData.getData("text");
+        if (/https?:\/\//.test(text)) lookUpMapLink(text);
+      }}
+      placeholder="https://naver.me/..."
+      disabled={isLookingUp}
+    />
+  );
+
+  const infoFields = (
+    <>
+      <Input
+        label="게스트하우스명"
+        name="name"
+        value={form.name}
+        onChange={(e) => updateField("name", e.target.value)}
+        placeholder="예: 제주 바람 게스트하우스"
+        required
+      />
+      <Select
+        label="지역"
+        name="region"
+        value={form.region}
+        onChange={(e) => updateField("region", e.target.value)}
+        required
+      >
+        {JEJU_REGION_OPTIONS.map((region) => (
+          <option key={region} value={region}>
+            {region}
+          </option>
+        ))}
+      </Select>
+      <Input
+        label="주소"
+        name="address_text"
+        value={form.address_text}
+        onChange={(e) => updateField("address_text", e.target.value)}
+        placeholder="도로명 주소"
+        required
+      />
+      <Input
+        label="연락 수단"
+        name="contact_method"
+        value={form.contact_method}
+        onChange={(e) => updateField("contact_method", e.target.value)}
+        placeholder="카카오톡 ID, 전화번호 등"
+        helperText="모집글에 함께 보여져요."
+        required
+      />
+    </>
+  );
+
+  const photoField = (
+    <GuesthousePhotoManager
+      photos={initialPhotos}
+      disabled={isSubmitting}
+      onDraftChange={handlePhotoDraftChange}
+    />
+  );
+
+  const statusLine = formStatus && (
+    <p
+      role="status"
+      className={`rounded-lg border px-4 py-3 text-body-sm font-semibold ${getStatusClassName(
+        formStatus.tone,
+      )}`}
+    >
+      {formStatus.message}
+    </p>
+  );
+
+  if (mode === "create") {
+    return (
+      <>
+        <form
+          onSubmit={handleSubmit}
+          className="mx-auto flex w-full max-w-lg flex-col gap-8 pb-32"
+        >
+          <p className="text-body-sm font-semibold text-primary-600">
+            {showFields ? 2 : 1} / 2
+          </p>
+          {!showFields ? (
+            <>
+              <div className="flex flex-col gap-2">
+                <h1 className="text-h1 text-neutral-800">
+                  네이버지도 링크로
+                  <br />
+                  게스트하우스를 찾을게요
+                </h1>
+                <p className="text-body text-neutral-500">
+                  이름, 주소, 지역은 자동으로 채워드려요.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2">
+                {mapLinkInput()}
+                {lookupMessage && (
+                  <p role="status" className="text-body-sm font-semibold text-danger-muted">
+                    {lookupMessage}
+                  </p>
+                )}
+              </div>
+              <ol className="flex list-inside list-decimal flex-col gap-1 rounded-lg border border-neutral-100 bg-neutral-0 px-4 py-3 text-body-sm text-neutral-600">
+                <li>네이버지도 앱에서 우리 게스트하우스 검색</li>
+                <li>공유 → 링크 복사</li>
+                <li>위 칸에 붙여넣기</li>
+              </ol>
+              <button
+                type="button"
+                className="self-center text-body-sm text-neutral-500 underline underline-offset-4"
+                onClick={() => {
+                  setMapLookup({ state: "idle" });
+                  setShowFields(true);
+                }}
+              >
+                네이버지도에 없어요 · 직접 입력할게요
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-col gap-2">
+                <h1 className="text-h1 text-neutral-800">
+                  {mapLookup.state === "filled"
+                    ? "정보가 맞는지 확인해 주세요"
+                    : "게스트하우스 정보를 입력해 주세요"}
+                </h1>
+                <p className="text-body text-neutral-500">
+                  {lookupMessage ?? "스탭에게 보여지는 정보예요."}
+                </p>
+              </div>
+              <div className="flex flex-col gap-5">{infoFields}</div>
+              <div className="border-t border-neutral-100 pt-6">{photoField}</div>
+              <button
+                type="button"
+                className="self-start text-body-sm text-neutral-500 underline underline-offset-4"
+                onClick={() => {
+                  setMapLookup({ state: "idle" });
+                  setShowFields(false);
+                }}
+              >
+                다른 링크로 다시 찾기
+              </button>
+            </>
+          )}
+          <div className="fixed inset-x-0 bottom-0 z-10 border-t border-neutral-100 bg-neutral-0 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="mx-auto flex max-w-lg flex-col gap-2">
+              {statusLine}
+              {!showFields ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  fullWidth
+                  disabled={!form.map_url?.trim() || isLookingUp}
+                  onClick={() => lookUpMapLink(form.map_url ?? "")}
+                >
+                  {isLookingUp ? "네이버지도에서 찾는 중..." : "다음"}
+                </Button>
+              ) : (
+                <Button type="submit" size="lg" fullWidth disabled={isSubmitting}>
+                  {submitButtonLabel}
+                </Button>
+              )}
+            </div>
+          </div>
+        </form>
+        <AlertDialog
+          open={alertMessage !== null}
+          message={alertMessage ?? ""}
+          onClose={() => setAlertMessage(null)}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <form onSubmit={handleSubmit} className="flex flex-col gap-8">
         <Section title="게스트하우스 기본 정보">
-          <Card
-            data-coachmark={
-              mode === "create"
-                ? COACHMARK_TARGETS.ownerGuesthouseForm
-                : undefined
-            }
-          >
+          <Card>
             <CardHeader>
-              <CardTitle>
-                {mode === "create" ? "새 게스트하우스 등록" : "게스트하우스 수정"}
-              </CardTitle>
+              <CardTitle>게스트하우스 수정</CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-5 md:grid-cols-2">
-            <Input
-              label="게스트하우스명"
-              name="name"
-              value={form.name}
-              onChange={(e) => updateField("name", e.target.value)}
-              placeholder="예: 제주 바람 게스트하우스"
-              required
-            />
-            <Select
-              label="지역"
-              name="region"
-              value={form.region}
-              onChange={(e) => updateField("region", e.target.value)}
-              required
-            >
-              {JEJU_REGION_OPTIONS.map((region) => (
-                <option key={region} value={region}>
-                  {region}
-                </option>
-              ))}
-            </Select>
-            <div className="md:col-span-2">
-              <Input
-                label="주소"
-                name="address_text"
-                value={form.address_text}
-                onChange={(e) => updateField("address_text", e.target.value)}
-                placeholder="상세 주소를 입력해주세요"
-                required
-              />
-            </div>
-            <Input
-              label="네이버지도 링크"
-              name="map_url"
-              value={form.map_url ?? ""}
-              onChange={(e) => updateField("map_url", e.target.value)}
-              placeholder="https://map.naver.com/..."
-            />
-            <Input
-              label="연락 수단"
-              name="contact_method"
-              value={form.contact_method}
-              onChange={(e) => updateField("contact_method", e.target.value)}
-              placeholder="카카오톡 ID, 전화번호 등"
-              helperText="지원자에게 안내될 연락 방법"
-              required
-            />
-            <div className="md:col-span-2">
-              <Textarea
-                label="게스트하우스 설명"
-                name="description"
-                value={form.description ?? ""}
-                onChange={(e) => updateField("description", e.target.value)}
-                placeholder="게스트하우스 분위기, 주변 환경, 스탭에게 보여주고 싶은 소개를 입력해주세요"
-              />
-            </div>
-            <div className="border-t border-neutral-100 pt-5 md:col-span-2">
-              <GuesthousePhotoManager
-                photos={initialPhotos}
-                disabled={isSubmitting}
-                onDraftChange={handlePhotoDraftChange}
-              />
-            </div>
+            <CardContent className="flex flex-col gap-5">
+              <div className="flex flex-col gap-2">
+                {mapLinkInput("네이버지도 링크")}
+                {lookupMessage && (
+                  <p role="status" className="text-body-sm font-semibold text-primary-700">
+                    {lookupMessage}
+                  </p>
+                )}
+                {form.map_url && mapLookup.state === "idle" && (
+                  <Button
+                    type="button"
+                    variant="soft-primary"
+                    size="sm"
+                    className="self-start"
+                    disabled={isLookingUp}
+                    onClick={() => lookUpMapLink(form.map_url ?? "")}
+                  >
+                    이 링크로 다시 채우기
+                  </Button>
+                )}
+              </div>
+              {infoFields}
+              <div className="border-t border-neutral-100 pt-5">{photoField}</div>
             </CardContent>
           </Card>
         </Section>
 
         <div className="flex flex-col gap-3">
-        {formStatus && (
-          <p
-            role="status"
-            className={`rounded-lg border px-4 py-3 text-body-sm font-semibold ${getStatusClassName(
-              formStatus.tone,
-            )}`}
-          >
-            {formStatus.message}
-          </p>
-        )}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          {isMockEdit && (
-            <p className="text-caption text-neutral-500 sm:mr-auto">
-              개발용 mock 데이터에서는 저장할 수 없습니다.
-            </p>
-          )}
-          <ButtonLink href={cancelHref} variant="outline">
-            취소
-          </ButtonLink>
-          <Button
-            type="submit"
-            disabled={
-              isSubmitting ||
-              isMockEdit ||
-              (mode === "edit" && !isEditDirty)
-            }
-          >
-            {submitButtonLabel}
-          </Button>
-        </div>
+          {statusLine}
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            {isMockEdit && (
+              <p className="text-caption text-neutral-500 sm:mr-auto">
+                개발용 mock 데이터에서는 저장할 수 없습니다.
+              </p>
+            )}
+            <ButtonLink href={cancelHref} variant="outline">
+              취소
+            </ButtonLink>
+            <Button
+              type="submit"
+              disabled={isSubmitting || isMockEdit || !isEditDirty}
+            >
+              {submitButtonLabel}
+            </Button>
+          </div>
         </div>
       </form>
       <AlertDialog

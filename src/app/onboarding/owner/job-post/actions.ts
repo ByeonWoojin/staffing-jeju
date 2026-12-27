@@ -243,6 +243,8 @@ async function deleteExistingJobPostPhotos(
 export async function createOwnerJobPost(
   payload: JobPostFormData,
   postOnboardingRedirectPath?: string | null,
+  // 표준 형식 칸 (024 마이그레이션). 검증은 publishStandardJobPost 가 한다.
+  standardColumns: Record<string, unknown> = {},
 ): Promise<CreateOwnerJobPostResult> {
   const ownerId = await getOwnerIdOrRedirect();
   if (!ownerId) return { redirectTo: "/", created: false };
@@ -285,7 +287,10 @@ export async function createOwnerJobPost(
     };
   }
 
-  const values = normalizePayload(ownerId, guesthouse.id, payload);
+  const values = {
+    ...normalizePayload(ownerId, guesthouse.id, payload),
+    ...standardColumns,
+  };
   if (existing) {
     const existingJobPost = existing as JobPost;
     const nextRecruitmentCycle = existingJobPost.recruitment_cycle

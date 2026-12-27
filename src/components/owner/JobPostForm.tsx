@@ -29,7 +29,6 @@ import {
   isWorkStartDateErrorMessage,
   resolveWorkStartDateInputValue,
 } from "@/lib/job-post-date-validation";
-import { COACHMARK_TARGETS } from "@/lib/onboarding/coachmark-config";
 import { isUuid } from "@/lib/uuid";
 import {
   AlertDialog,
@@ -706,9 +705,6 @@ export function JobPostForm({
       <FormSection
         title="모집 기본 정보"
         description="스탭이 모집글 목록과 상세 화면에서 가장 먼저 확인하는 정보예요."
-        coachmarkTarget={
-          mode === "create" ? COACHMARK_TARGETS.ownerJobPostForm : undefined
-        }
       >
         <div className="grid gap-5 md:grid-cols-2">
           <div className="md:col-span-2">

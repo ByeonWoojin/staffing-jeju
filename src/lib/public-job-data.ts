@@ -670,6 +670,8 @@ export function getConditionSummary(jobPost: JobPost) {
 }
 
 export function getStipendSummary(jobPost: JobPost) {
+  // "직접 입력 · 월 30만원" 처럼 입력 방식 이름이 보이지 않게, 직접 입력이면 내용만.
+  if (jobPost.stipend_type === "custom" && jobPost.stipend_description) return jobPost.stipend_description;
   return `${getStipendTypeLabel(jobPost.stipend_type)}${
     jobPost.stipend_description ? ` · ${jobPost.stipend_description}` : ""
   }`;

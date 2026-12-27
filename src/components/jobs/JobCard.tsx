@@ -7,7 +7,7 @@ import {
   getGuesthouseImageAlt,
   getGuesthouseImageSource,
 } from "@/lib/guesthouse-image";
-import { formatDate } from "@/lib/owner-utils";
+import { formatDate, getWorkScheduleSummary } from "@/lib/owner-utils";
 import type { getPublicJobs } from "@/lib/public-job-data";
 
 export function JobCard({
@@ -28,8 +28,7 @@ export function JobCard({
   const conditionItems = [
     `입도일 ${formatDate(jobPost.work_start_date)}`,
     `최소 ${jobPost.min_work_period}`,
-    `주 ${jobPost.work_days_per_week}일 근무`,
-    `주 ${jobPost.off_days_per_week}일 휴무`,
+    getWorkScheduleSummary(jobPost),
   ];
   const cardImageSrc = getGuesthouseImageSource(imageUrl);
   const cardImageAlt = getGuesthouseImageAlt(guesthouse.name, imageUrl);

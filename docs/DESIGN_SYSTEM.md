@@ -10,6 +10,14 @@
 - CTA 원칙: 화면 또는 카드 안의 primary solid CTA는 최대 1개를 원칙으로 한다. 저장, 등록, 지원, 검색처럼 흐름을 완료하는 행동에만 강하게 사용한다.
 - 정보 계층 원칙: 페이지 제목은 `PageHeader`, 섹션 제목은 `Section`, 카드 제목은 `CardTitle` 또는 `text-title`로 계층을 나눈다.
 
+## 2026-12-27 B안 조정 (구조 유지, 톤만 스탭핑답게)
+
+- 회색(neutral)을 차가운 순회색에서 크림·모래 기운의 따뜻한 회색으로 교체 (`neutral-500` #737373 → #7A6F64 등). 페이지 배경 `surface` #FAFAF8 → #FBF8F3.
+- 모서리 한 단계 둥글게: sm 10 / md 14 / lg 18 / xl 24 / 2xl 28px.
+- 제목(display·h1~h3) 굵기 700 → 800, 자간 -0.02em. `text-title` 600 → 700.
+- 그림자 색을 검정 대신 갈색 기운으로.
+- 코랄 primary(#E35336)와 컴포넌트 구조는 그대로. 아래 표의 neutral 값은 이전 값이다.
+
 ## Color System
 
 ### Brand
