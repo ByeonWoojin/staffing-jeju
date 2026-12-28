@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const SITE_URL = "https://staffing-jeju.vercel.app";
 export const SITEMAP_CACHE_CONTROL =
@@ -31,23 +31,6 @@ const staticEntries: SitemapEntry[] = [
   },
 ];
 
-function createSupabaseAnonClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Supabase anon 환경변수가 설정되지 않았습니다.");
-  }
-
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  });
-}
-
 function escapeXml(value: string) {
   return value
     .replace(/&/g, "&amp;")
@@ -68,7 +51,7 @@ function formatLastModified(value: string | null) {
 
 async function getPublicJobPostEntries(): Promise<SitemapEntry[]> {
   try {
-    const supabase = createSupabaseAnonClient();
+    const supabase = createSupabaseAdminClient();
     const { data, error } = await supabase
       .from("job_posts")
       .select("slug, updated_at")
