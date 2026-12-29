@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   identifyAnalyticsUser,
@@ -34,11 +35,15 @@ function clearAuthAnalyticsParams(url: URL) {
 
 export function AuthAnalyticsBridge() {
   const processedRef = useRef<string | null>(null);
+  // 서버 액션 redirect(가입 직후)는 새로고침 없는 화면 전환이라, 마운트 때 한 번만 보면 sign_up을 놓친다
+  const searchParams = useSearchParams();
+  const authEventParam = searchParams.get("auth_event");
+  const userRoleParam = searchParams.get("user_role");
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    const eventName = getAuthEventName(url.searchParams.get("auth_event"));
-    const userRole = getUserRole(url.searchParams.get("user_role"));
+    const eventName = getAuthEventName(authEventParam);
+    const userRole = getUserRole(userRoleParam);
 
     if (!eventName) return;
 
@@ -65,7 +70,7 @@ export function AuthAnalyticsBridge() {
       .finally(() => {
         clearAuthAnalyticsParams(url);
       });
-  }, []);
+  }, [authEventParam, userRoleParam]);
 
   return null;
 }

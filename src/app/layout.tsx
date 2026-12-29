@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Analytics } from "@vercel/analytics/next";
 import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
@@ -49,7 +50,9 @@ export default function RootLayout({
           gaMeasurementId={gaMeasurementId}
           mixpanelToken={mixpanelToken}
         >
-          <AuthAnalyticsBridge />
+          <Suspense fallback={null}>
+            <AuthAnalyticsBridge />
+          </Suspense>
           <div className="flex min-h-screen flex-col">
             <div className="flex-1">{children}</div>
             <FooterFrame>
